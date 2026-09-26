@@ -1,7 +1,7 @@
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Workout, Exercise, Set as WorkoutSet, WorkoutType, WorkoutTemplate, WorkoutQuality } from '../types';
-import { X, Plus, Trash2, CheckCircle, Dumbbell, Calendar, Search, Heart, ArrowLeft, ChevronRight, ChevronLeft, Loader2, Star, Info, Clock, Copy, GripVertical } from 'lucide-react';
+import { X, Plus, Trash2, CheckCircle, Dumbbell, Calendar, Search, Heart, ArrowLeft, ChevronRight, ChevronLeft, ChevronDown, Loader2, Star, Info, Clock, Copy, GripVertical } from 'lucide-react';
 
 interface WorkoutLoggerProps {
   onSave: (workout: any) => void;
@@ -52,6 +52,7 @@ const WorkoutLogger: React.FC<WorkoutLoggerProps> = ({
   const [cardioExercises, setCardioExercises] = useState<Exercise[]>(editingWorkout?.type === 'cardio' ? (editingWorkout.exercises || []) : []);
   
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [effortMenuExId, setEffortMenuExId] = useState<string | null>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -193,10 +194,10 @@ const WorkoutLogger: React.FC<WorkoutLoggerProps> = ({
     setTitle(type === 'strength' ? 'STRENGTH SESSION' : type === 'cardio' ? 'CARDIO SESSION' : 'MOBILITY SESSION');
   };
 
-  const createDefaultSet = (): WorkoutSet => {
+  const createDefaultSet = (effortType: 'rpe' | 'rir' = 'rpe'): WorkoutSet => {
     const base = { id: crypto.randomUUID(), completed: false };
     if (workoutType === 'cardio') return { ...base, distance: 0, time: 0, pace: '0:00' };
-    return { ...base, weight: 0, metricValue: 0, metricType: 'reps', rpe: 7 };
+    return { ...base, weight: 0, metricValue: 0, metricType: 'reps', rpe: effortType === 'rir' ? 3 : 7 };
   };
 
   const addNewEmptyExercise = () => {
@@ -204,7 +205,8 @@ const WorkoutLogger: React.FC<WorkoutLoggerProps> = ({
       id: crypto.randomUUID(),
       name: '',
       category: 'General',
-      sets: [createDefaultSet()],
+      effortType: 'rpe',
+      sets: [createDefaultSet('rpe')],
       isNaming: true,
       createdAt: Date.now()
     };
@@ -219,7 +221,8 @@ const WorkoutLogger: React.FC<WorkoutLoggerProps> = ({
       id: crypto.randomUUID(),
       name: exName,
       category: historyItem?.category || 'General',
-      sets: [createDefaultSet()],
+      effortType: 'rpe',
+      sets: [createDefaultSet('rpe')],
       createdAt: Date.now()
     };
     
@@ -258,13 +261,15 @@ const WorkoutLogger: React.FC<WorkoutLoggerProps> = ({
     setActiveExercises(prev => prev.map(ex => {
       if (ex.id !== exId) return ex;
       const last = ex.sets[ex.sets.length - 1];
+      const isRir = ex.effortType === 'rir';
+      const defaultEffort = isRir ? 3 : 7;
       return { 
         ...ex, 
         sets: [...ex.sets, { 
           ...last, 
           id: crypto.randomUUID(), 
           completed: false,
-          rpe: 7
+          rpe: last?.rpe !== undefined ? last.rpe : defaultEffort
         }] 
       };
     }));
@@ -307,8 +312,13 @@ const WorkoutLogger: React.FC<WorkoutLoggerProps> = ({
     return activeExercises.findIndex(e => e.id === ex.id) + 1;
   };
 
-  const getRPEStyle = (rpe?: number) => {
-    if (!rpe && rpe !== 0) return 'text-slate-500 border-slate-700';
+  const getRPEStyle = (rpe?: number, effortType: 'rpe' | 'rir' = 'rpe') => {
+    if (rpe === undefined || rpe === null || isNaN(rpe)) return 'text-slate-500 border-slate-700';
+    if (effortType === 'rir') {
+      if (rpe <= 1) return 'text-rose-400 border-rose-500/40 shadow-[0_0_10px_rgba(244,63,94,0.1)]';
+      if (rpe <= 3) return 'text-amber-400 border-amber-500/40 shadow-[0_0_10px_rgba(245,158,11,0.1)]';
+      return 'text-emerald-400 border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.1)]';
+    }
     if (rpe >= 9) return 'text-rose-400 border-rose-500/40 shadow-[0_0_10px_rgba(244,63,94,0.1)]';
     if (rpe >= 7) return 'text-amber-400 border-amber-500/40 shadow-[0_0_10px_rgba(245,158,11,0.1)]';
     return 'text-emerald-400 border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.1)]';
@@ -548,7 +558,45 @@ const WorkoutLogger: React.FC<WorkoutLoggerProps> = ({
                     <>
                       <div className="col-span-3">KG</div>
                       <div className="col-span-3">{(ex.sets[0]?.metricType || 'REPS').toUpperCase()}</div>
-                      <div className="col-span-2">RPE</div>
+                      <div className="col-span-2 relative flex justify-center items-center">
+                        <button
+                          type="button"
+                          onClick={() => setEffortMenuExId(effortMenuExId === ex.id ? null : ex.id)}
+                          className="flex items-center justify-center gap-0.5 text-slate-600 hover:text-slate-400 font-black transition-colors focus:outline-none"
+                          title="Select RPE or RIR"
+                        >
+                          <span>{(ex.effortType || 'rpe').toUpperCase()}</span>
+                          <ChevronDown size={10} className={`shrink-0 transition-transform ${effortMenuExId === ex.id ? 'rotate-180 text-emerald-400' : ''}`} />
+                        </button>
+
+                        {effortMenuExId === ex.id && (
+                          <>
+                            <div 
+                              className="fixed inset-0 z-30" 
+                              onClick={() => setEffortMenuExId(null)} 
+                            />
+                            <div className="absolute top-full mt-1 z-40 bg-slate-900 border border-slate-700/80 rounded-xl p-1 shadow-2xl flex flex-col gap-0.5 min-w-[58px]">
+                              {(['rpe', 'rir'] as const).map((type) => (
+                                <button
+                                  key={type}
+                                  type="button"
+                                  onClick={() => {
+                                    setStrengthExercises(prev => prev.map(e => e.id === ex.id ? { ...e, effortType: type } : e));
+                                    setEffortMenuExId(null);
+                                  }}
+                                  className={`px-2 py-1.5 rounded-lg text-[9px] font-black uppercase text-center transition-all ${
+                                    (ex.effortType || 'rpe') === type 
+                                      ? 'bg-slate-700 text-white shadow-sm' 
+                                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                                  }`}
+                                >
+                                  {type.toUpperCase()}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </>
                   ) : (
                     <>
@@ -576,11 +624,16 @@ const WorkoutLogger: React.FC<WorkoutLoggerProps> = ({
                           <div className="col-span-2">
                              <input 
                               type="number" 
-                              value={set.rpe || ''} 
-                              placeholder="7" 
+                              value={set.rpe === 0 ? 0 : (set.rpe ?? '')} 
+                              placeholder={ex.effortType === 'rir' ? "3" : "7"} 
+                              min="0"
                               max="10" 
-                              onChange={(e) => updateSet(ex.id, set.id, 'rpe', Math.min(10, parseFloat(e.target.value)))} 
-                              className={`w-full bg-slate-900 border rounded-xl py-2.5 text-center text-[11px] font-black transition-all focus:outline-none focus:ring-1 focus:ring-current ${getRPEStyle(set.rpe)}`} 
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const parsed = raw === '' ? undefined : Math.min(10, Math.max(0, parseFloat(raw)));
+                                updateSet(ex.id, set.id, 'rpe', parsed);
+                              }} 
+                              className={`w-full bg-slate-900 border rounded-xl py-2.5 text-center text-[11px] font-black transition-all focus:outline-none focus:ring-1 focus:ring-current ${getRPEStyle(set.rpe, ex.effortType)}`} 
                             />
                           </div>
                         </>

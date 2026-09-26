@@ -45,6 +45,7 @@ export interface Set {
   holdTime?: number;    
   unit?: WorkoutUnit;
   rpe?: number;         
+  rir?: number;
   completed: boolean;
   metricType?: 'reps' | 'sec' | 'min'; 
   metricValue?: number;               
@@ -60,6 +61,7 @@ export interface Exercise {
   // UI helper fields for logger
   isNaming?: boolean;
   createdAt?: number;
+  effortType?: 'rpe' | 'rir';
 }
 
 export interface Workout {

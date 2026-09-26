@@ -189,9 +189,13 @@ const HistoryView: React.FC<HistoryViewProps> = ({ workouts, onDelete, onEdit, d
                               <div className="text-[9px] font-bold text-slate-500 uppercase">{s.holdTime || s.time || 0}s hold</div>
                             </>
                           )}
-                          {s.rpe && (
-                            <div className={`text-[7px] font-black uppercase mt-1 ${s.rpe >= 9 ? 'text-rose-400' : s.rpe >= 7 ? 'text-amber-400' : 'text-emerald-400'}`}>
-                              RPE {s.rpe}
+                          {(s.rpe !== undefined && s.rpe !== null && s.rpe !== '') && (
+                            <div className={`text-[7px] font-black uppercase mt-1 ${
+                              ex.effortType === 'rir'
+                                ? (Number(s.rpe) <= 1 ? 'text-rose-400' : Number(s.rpe) <= 3 ? 'text-amber-400' : 'text-emerald-400')
+                                : (Number(s.rpe) >= 9 ? 'text-rose-400' : Number(s.rpe) >= 7 ? 'text-amber-400' : 'text-emerald-400')
+                            }`}>
+                              {ex.effortType === 'rir' ? 'RIR' : 'RPE'} {s.rpe}
                             </div>
                           )}
                         </div>
