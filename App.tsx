@@ -106,18 +106,14 @@ const App: React.FC = () => {
           observaciones: fullData // Ensure observaciones contains the full JSON object
         };
 
-        console.log("Syncing pending workout payload:", payload);
         const { error } = await supabase.from('entrenos').insert([payload]);
         // If success or duplicate key, remove from local queue
         if (!error || error.code === '23505') {
           await syncQueue.removeQueuedWorkout(item.id);
         } else {
           console.error("Sync item failed:", error);
-          // If it's a 400 bad request, we shouldn't retry it indefinitely
-          if (error.status === 400) {
-             console.error("Sync: Invalid data (400) for item", item.id);
-             await syncQueue.removeQueuedWorkout(item.id);
-          }
+          // Keep rejected workouts in the queue until they can be recovered.
+          // A validation failure is not confirmation of durable cloud storage.
         }
       }
       
@@ -243,7 +239,6 @@ const App: React.FC = () => {
     };
 
     setIsSyncing(true);
-    console.log("Saving workout to Supabase. Request Body:", dbPayload);
 
     try {
       const { error } = await supabase!.from('entrenos').insert([dbPayload]);
@@ -288,7 +283,12 @@ const App: React.FC = () => {
     } catch (err: any) {
       // Offline fallback for real network issues
       console.warn("Offline fallback triggered:", err);
-      await syncQueue.queueWorkout(workoutToSave).catch(() => {});
+      try {
+        await syncQueue.queueWorkout(workoutToSave);
+      } catch {
+        setToast({ message: "Local save failed. Workout not saved. Please retry.", type: 'error' });
+        return;
+      }
       setWorkouts(prev => [workoutToSave, ...prev]);
       setToast({ message: "Saved locally. Sync later.", type: 'success' });
       setActiveView('dashboard');
